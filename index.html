@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vice City Neon - Damian Kita</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for procedural audio & synthwave music -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        inter: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        vicePink: '#ff007f',
+                        viceCyan: '#00f3ff',
+                        vicePurple: '#9d00ff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 10px rgba(255, 0, 127, 0.8), 0 0 20px rgba(255, 0, 127, 0.5);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.8), 0 0 20px rgba(0, 243, 255, 0.5);
+        }
+        .neon-border {
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.4), inset 0 0 10px rgba(0, 243, 255, 0.2);
+        }
+        /* Mobile Joystick / D-pad styling */
+        .touch-btn {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(0, 243, 255, 0.5);
+            transition: all 0.1s;
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: rgba(255, 0, 127, 0.7);
+            border-color: #ff007f;
+            transform: scale(0.92);
+        }
+        .dark .hud-panel {
+            background: rgba(10, 10, 20, 0.75);
+            border: 1px solid rgba(255, 0, 127, 0.3);
+        }
+        .hud-panel {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(157, 0, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-[#070712] text-slate-900 dark:text-white transition-colors duration-300 h-screen w-screen relative">
+
+    <!-- Game Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- Top HUD -->
+    <div class="absolute top-0 left-0 right-0 p-3 sm:p-4 flex justify-between items-start pointer-events-none z-20">
+        <!-- Left Stats: Cash, Health, Wanted Stars -->
+        <div class="hud-panel rounded-2xl p-2.5 sm:p-3.5 shadow-lg pointer-events-auto flex flex-col gap-1.5 min-w-[140px] sm:min-w-[180px]">
+            <div class="flex items-center justify-between gap-3">
+                <span class="font-orbitron font-bold text-lg sm:text-xl text-emerald-600 dark:text-emerald-400" id="cashDisplay">$0</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-vicePink/20 text-vicePink" id="speedDisplay">0 KM/H</span>
+            </div>
+            <!-- Health Bar -->
+            <div class="w-full h-2.5 bg-slate-300 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="healthBar" class="h-full bg-gradient-to-r from-vicePink to-rose-400 transition-all duration-150" style="width: 100%;"></div>
+            </div>
+            <!-- Wanted Stars -->
+            <div class="flex items-center gap-1 mt-0.5" id="wantedStars">
+                <span class="text-xs font-semibold opacity-70 mr-1">POŚCIG:</span>
+                <svg class="w-4 h-4 text-slate-400 dark:text-slate-700 star" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                <svg class="w-4 h-4 text-slate-400 dark:text-slate-700 star" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                <svg class="w-4 h-4 text-slate-400 dark:text-slate-700 star" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+            </div>
+        </div>
+
+        <!-- Right Controls: Music, Theme, Pause/Info -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Music Toggle -->
+            <button id="musicBtn" title="Muzyka i dźwięki" class="hud-panel p-2.5 sm:p-3 rounded-xl shadow-lg hover:scale-105 active:scale-95 transition flex items-center justify-center text-vicePink dark:text-viceCyan">
+                <svg id="musicOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+                <svg id="musicOffIcon" class="w-5 h-5 hidden opacity-50" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+            </button>
+
+            <!-- Dark Mode Toggle -->
+            <button id="themeBtn" title="Zmień motyw (Jasny / Ciemny)" class="hud-panel p-2.5 sm:p-3 rounded-xl shadow-lg hover:scale-105 active:scale-95 transition flex items-center justify-center text-amber-500 dark:text-yellow-300">
+                <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <svg id="moonIcon" class="w-5 h-5 block dark:hidden text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            </button>
+
+            <!-- Author / Info Button -->
+            <button id="infoBtn" title="O grze i autorze" class="hud-panel p-2.5 sm:p-3 rounded-xl shadow-lg hover:scale-105 active:scale-95 transition flex items-center justify-center text-slate-700 dark:text-slate-200">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Controls (Visible on touch devices or small screens) -->
+    <div id="mobileControls" class="absolute bottom-4 left-0 right-0 px-4 sm:px-8 flex justify-between items-end pointer-events-none z-20 md:hidden">
+        <!-- Steering Left / Right -->
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btnLeft" class="touch-btn w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-lg">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="btnRight" class="touch-btn w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-lg">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+        <!-- Gas / Brake / Nitro -->
+        <div class="flex gap-3 pointer-events-auto items-end">
+            <button id="btnBrake" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-rose-400 font-bold text-xs shadow-lg">
+                HAM
+            </button>
+            <button id="btnGas" class="touch-btn w-16 h-20 rounded-2xl flex items-center justify-center text-emerald-400 font-orbitron font-bold text-sm shadow-lg border-emerald-400">
+                GAZ
+            </button>
+        </div>
+    </div>
+
+    <!-- Start / Pause / Game Over Modal Overlay -->
+    <div id="overlayModal" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-[#05050d]/80 backdrop-blur-md transition-opacity duration-300">
+        <div class="hud-panel neon-border rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl transform transition-all">
+            <div class="mb-2 inline-block px-3 py-1 rounded-full bg-gradient-to-r from-vicePink to-vicePurple text-white text-xs font-orbitron tracking-widest uppercase">
+                GTA VI Inspired
+            </div>
+            <h1 id="modalTitle" class="font-orbitron font-black text-3xl sm:text-4xl mb-2 bg-gradient-to-r from-vicePink via-purple-400 to-viceCyan bg-clip-text text-transparent">
+                VICE CITY NEON
+            </h1>
+            <p id="modalSubtitle" class="text-sm text-slate-600 dark:text-slate-300 mb-6">
+                Zbieraj paczki gotówki ($), unikaj radiowozów policji i pobij swój rekord w neonowym mieście!
+            </p>
+
+            <!-- Controls hint -->
+            <div class="grid grid-cols-2 gap-2 text-xs mb-6 bg-slate-200/70 dark:bg-slate-800/70 p-3 rounded-xl text-left">
+                <div><span class="font-bold text-vicePink">Komputer:</span> WASD / Strzałki</div>
+                <div><span class="font-bold text-viceCyan">Nitro:</span> Spacja</div>
+                <div><span class="font-bold text-emerald-500">Telefon:</span> Przyciski na ekranie</div>
+                <div><span class="font-bold text-purple-400">Dźwięk:</span> Ikona nuty</div>
+            </div>
+
+            <!-- Final Score (shown on Game Over) -->
+            <div id="scoreSummary" class="hidden mb-6 p-3 rounded-xl bg-vicePink/10 border border-vicePink/30">
+                <div class="text-xs uppercase tracking-wider opacity-75">Zdobyta gotówka</div>
+                <div id="finalCash" class="font-orbitron font-black text-3xl text-emerald-500 dark:text-emerald-400">$0</div>
+            </div>
+
+            <button id="startBtn" class="w-full py-3.5 px-6 rounded-2xl font-orbitron font-bold text-lg text-white bg-gradient-to-r from-vicePink to-vicePurple hover:from-pink-500 hover:to-purple-500 shadow-lg shadow-vicePink/30 hover:scale-[1.02] active:scale-95 transition">
+                ROZPOCZNIJ GRĘ
+            </button>
+
+            <!-- Author Footer -->
+            <div class="mt-6 pt-4 border-t border-slate-300 dark:border-slate-700/80 text-xs text-slate-500 dark:text-slate-400">
+                Autor: <strong class="text-slate-800 dark:text-white">Damian Kita</strong><br>
+                <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 mt-1 text-vicePink dark:text-viceCyan hover:underline font-semibold">
+                    https://linktr.ee/kitadamian
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE & DOM ELEMENTS ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        const cashDisplay = document.getElementById('cashDisplay');
+        const speedDisplay = document.getElementById('speedDisplay');
+        const healthBar = document.getElementById('healthBar');
+        const wantedStarsEl = document.querySelectorAll('#wantedStars .star');
+
+        const overlayModal = document.getElementById('overlayModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSubtitle = document.getElementById('modalSubtitle');
+        const scoreSummary = document.getElementById('scoreSummary');
+        const finalCash = document.getElementById('finalCash');
+        const startBtn = document.getElementById('startBtn');
+
+        const musicBtn = document.getElementById('musicBtn');
+        const musicOnIcon = document.getElementById('musicOnIcon');
+        const musicOffIcon = document.getElementById('musicOffIcon');
+        const themeBtn = document.getElementById('themeBtn');
+        const infoBtn = document.getElementById('infoBtn');
+
+        // Game state
+        let isPlaying = false;
+        let isPaused = false;
+        let cash = 0;
+        let wantedLevel = 0;
+        let isDarkMode = true;
+        let audioEnabled = true;
+        let audioInitialized = false;
+
+        // Input state
+        const keys = {
+            up: false, down: false, left: false, right: false, nitro: false
+        };
+
+        // World settings
+        const WORLD_SIZE = 2400;
+        const ROAD_WIDTH = 160;
+        const BLOCK_SIZE = 440; // City block grid
+
+        // Camera
+        let camera = { x: 0, y: 0 };
+
+        // Player Car
+        const player = {
+            x: 220, y: 220,
+            vx: 0, vy: 0,
+            angle: -Math.PI / 2,
+            speed: 0,
+            maxSpeed: 9.5,
+            accel: 0.25,
+            friction: 0.96,
+            turnSpeed: 0.065,
+            width: 28,
+            height: 52,
+            health: 100,
+            nitro: 100,
+            color: '#ff007f'
+        };
+
+        // Entities
+        let policeCars = [];
+        let cashPickups = [];
+        let buildings = [];
+        let particles = [];
+
+        // --- AUDIO SYSTEM (Tone.js Procedural Synthwave) ---
+        let bgLoop = null;
+        let synthBass = null;
+        let sfxSynth = null;
+        let noiseSynth = null;
+
+        async function initAudio() {
+            if (audioInitialized) return;
+            try {
+                await Tone.start();
+                synthBass = new Tone.MonoSynth({
+                    oscillator: { type: 'sawtooth' },
+                    filter: { Q: 3, type: 'lowpass', rolloff: -24 },
+                    envelope: { attack: 0.02, decay: 0.15, sustain: 0.3, release: 0.1 }
+                }).toDestination();
+                synthBass.volume.value = -16;
+
+                sfxSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                sfxSynth.volume.value = -10;
+
+                noiseSynth = new Tone.NoiseSynth({
+                    noise: { type: 'white' },
+                    envelope: { attack: 0.005, decay: 0.15, sustain: 0 }
+                }).toDestination();
+                noiseSynth.volume.value = -12;
+
+                // Classic Synthwave bassline notes (A minor vibe)
+                const bassNotes = ['A1', 'A1', 'C2', 'A1', 'F1', 'F1', 'G1', 'E1'];
+                let step = 0;
+
+                bgLoop = new Tone.Loop(time => {
+                    if (audioEnabled && isPlaying && !isPaused) {
+                        const note = bassNotes[step % bassNotes.length];
+                        synthBass.triggerAttackRelease(note, '8n', time);
+                        step++;
+                    }
+                }, '8n');
+
+                Tone.Transport.bpm.value = 112;
+                bgLoop.start(0);
+                Tone.Transport.start();
+                audioInitialized = true;
+            } catch (e) {
+                console.warn('Audio init failed:', e);
+            }
+        }
+
+        function playPickupSound() {
+            if (!audioEnabled || !sfxSynth) return;
+            sfxSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n');
+        }
+
+        function playCrashSound() {
+            if (!audioEnabled || !noiseSynth) return;
+            noiseSynth.triggerAttackRelease('16n');
+        }
+
+        // Toggle Music
+        musicBtn.addEventListener('click', () => {
+            audioEnabled = !audioEnabled;
+            musicOnIcon.classList.toggle('hidden', !audioEnabled);
+            musicOffIcon.classList.toggle('hidden', audioEnabled);
+            if (audioEnabled && !audioInitialized) initAudio();
+        });
+
+        // Toggle Dark/Light Theme
+        themeBtn.addEventListener('click', () => {
+            isDarkMode = !isDarkMode;
+            document.documentElement.classList.toggle('dark', isDarkMode);
+        });
+
+        // Info / Pause Button
+        infoBtn.addEventListener('click', () => {
+            if (!isPlaying) return;
+            isPaused = true;
+            modalTitle.textContent = 'PAUZA';
+            modalSubtitle.textContent = 'Gra zainspirowana Grand Theft Auto VI. Zbieraj gotówkę i uciekaj przed policją.';
+            scoreSummary.classList.add('hidden');
+            startBtn.textContent = 'WZNÓW GRĘ';
+            overlayModal.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        });
+
+        // --- CITY GENERATION ---
+        function generateCity() {
+            buildings = [];
+            const neonColors = ['#ff007f', '#00f3ff', '#9d00ff', '#ffb800', '#00ff88'];
+            for (let gx = 0; gx < WORLD_SIZE; gx += BLOCK_SIZE) {
+                for (let gy = 0; gy < WORLD_SIZE; gy += BLOCK_SIZE) {
+                    const bx = gx + ROAD_WIDTH / 2 + 12;
+                    const by = gy + ROAD_WIDTH / 2 + 12;
+                    const bw = BLOCK_SIZE - ROAD_WIDTH - 24;
+                    const bh = BLOCK_SIZE - ROAD_WIDTH - 24;
+                    buildings.push({
+                        x: bx, y: by, w: bw, h: bh,
+                        accent: neonColors[Math.floor(Math.random() * neonColors.length)],
+                        roofStyle: Math.floor(Math.random() * 2)
+                    });
+                }
+            }
+        }
+
+        function spawnCash() {
+            // Spawn on roads
+            const isHorizontal = Math.random() > 0.5;
+            const gridIdx = Math.floor(Math.random() * (WORLD_SIZE / BLOCK_SIZE));
+            let cx, cy;
+            if (isHorizontal) {
+                cx = Math.random() * (WORLD_SIZE - 200) + 100;
+                cy = gridIdx * BLOCK_SIZE;
+            } else {
+                cx = gridIdx * BLOCK_SIZE;
+                cy = Math.random() * (WORLD_SIZE - 200) + 100;
+            }
+            cashPickups.push({
+                x: cx, y: cy,
+                value: 250 + Math.floor(Math.random() * 3) * 250,
+                pulse: 0
+            });
+        }
+
+        function spawnPolice() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 550 + Math.random() * 200;
+            policeCars.push({
+                x: Math.max(50, Math.min(WORLD_SIZE - 50, player.x + Math.cos(angle) * dist)),
+                y: Math.max(50, Math.min(WORLD_SIZE - 50, player.y + Math.sin(angle) * dist)),
+                angle: 0,
+                speed: 0,
+                maxSpeed: 5.2 + wantedLevel * 0.65,
+                width: 28,
+                height: 52,
+                sirenPhase: Math.random() * 10
+            });
+        }
+
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 1,
+                    color,
+                    size: 2 + Math.random() * 4
+                });
+            }
+        }
+
+        // --- INPUT HANDLERS ---
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === ' ') keys.nitro = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+            if (e.key === ' ') keys.nitro = false;
+        });
+
+        // Mobile Touch Buttons
+        function bindTouch(id, keyName) {
+            const btn = document.getElementById(id);
+            const setTrue = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+            const setFalse = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+            btn.addEventListener('touchstart', setTrue, { passive: false });
+            btn.addEventListener('touchend', setFalse, { passive: false });
+            btn.addEventListener('touchcancel', setFalse, { passive: false });
+            btn.addEventListener('mousedown', setTrue);
+            btn.addEventListener('mouseup', setFalse);
+            btn.addEventListener('mouseleave', setFalse);
+        }
+        bindTouch('btnLeft', 'left');
+        bindTouch('btnRight', 'right');
+        bindTouch('btnGas', 'up');
+        bindTouch('btnBrake', 'down');
+
+        // Resize canvas responsively
+        function resizeCanvas() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- START / RESET GAME ---
+        function resetGame() {
+            cash = 0;
+            wantedLevel = 1;
+            player.x = BLOCK_SIZE;
+            player.y = BLOCK_SIZE;
+            player.speed = 0;
+            player.angle = 0;
+            player.health = 100;
+            policeCars = [];
+            cashPickups = [];
+            particles = [];
+            generateCity();
+            for (let i = 0; i < 12; i++) spawnCash();
+            spawnPolice();
+            updateHUD();
+        }
+
+        startBtn.addEventListener('click', () => {
+            if (!audioInitialized && audioEnabled) initAudio();
+            if (!isPlaying) {
+                resetGame();
+                isPlaying = true;
+            }
+            isPaused = false;
+            overlayModal.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                if (!isPaused) overlayModal.classList.add('hidden');
+            }, 300);
+        });
+
+        function gameOver() {
+            isPlaying = false;
+            isPaused = false;
+            modalTitle.textContent = 'ZŁAPANY!';
+            modalSubtitle.textContent = 'Twój samochód został zniszczony przez policję Vice City.';
+            finalCash.textContent = '$' + cash.toLocaleString();
+            scoreSummary.classList.remove('hidden');
+            startBtn.textContent = 'ZAGRAJ PONOWNIE';
+            overlayModal.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        }
+
+        function updateHUD() {
+            cashDisplay.textContent = '$' + cash.toLocaleString();
+            speedDisplay.textContent = Math.round(Math.abs(player.speed) * 24) + ' KM/H';
+            healthBar.style.width = Math.max(0, player.health) + '%';
+            wantedStarsEl.forEach((star, idx) => {
+                if (idx < wantedLevel) {
+                    star.classList.remove('text-slate-400', 'dark:text-slate-700');
+                    star.classList.add('text-amber-400', 'drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]');
+                } else {
+                    star.classList.add('text-slate-400', 'dark:text-slate-700');
+                    star.classList.remove('text-amber-400', 'drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]');
+                }
+            });
+        }
+
+        // --- COLLISION HELPERS ---
+        function checkBuildingCollision(x, y, radius) {
+            for (const b of buildings) {
+                const closestX = Math.max(b.x, Math.min(x, b.x + b.w));
+                const closestY = Math.max(b.y, Math.min(y, b.y + b.h));
+                const dx = x - closestX;
+                const dy = y - closestY;
+                if (dx * dx + dy * dy < radius * radius) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // --- GAME LOOP UPDATE ---
+        function update() {
+            if (!isPlaying || isPaused) return;
+
+            // Acceleration & Braking
+            const boost = keys.nitro ? 1.45 : 1.0;
+            if (keys.up) {
+                player.speed += player.accel * boost;
+            } else if (keys.down) {
+                player.speed -= player.accel * 0.85;
+            } else {
+                player.speed *= player.friction;
+            }
+
+            const maxS = player.maxSpeed * boost;
+            player.speed = Math.max(-maxS * 0.45, Math.min(maxS, player.speed));
+
+            // Steering
+            if (Math.abs(player.speed) > 0.25) {
+                const dir = player.speed >= 0 ? 1 : -1;
+                if (keys.left) player.angle -= player.turnSpeed * dir;
+                if (keys.right) player.angle += player.turnSpeed * dir;
+            }
+
+            // Nitro particles
+            if (keys.nitro && keys.up && Math.random() > 0.3) {
+                const rx = player.x - Math.cos(player.angle) * 26;
+                const ry = player.y - Math.sin(player.angle) * 26;
+                createParticles(rx, ry, '#00f3ff', 2);
+            }
+
+            // Move Player
+            const nextX = player.x + Math.cos(player.angle) * player.speed;
+            const nextY = player.y + Math.sin(player.angle) * player.speed;
+
+            if (nextX > 24 && nextX < WORLD_SIZE - 24 && !checkBuildingCollision(nextX, player.y, 18)) {
+                player.x = nextX;
+            } else {
+                player.speed *= -0.35;
+                if (Math.abs(player.speed) > 2) playCrashSound();
+            }
+
+            if (nextY > 24 && nextY < WORLD_SIZE - 24 && !checkBuildingCollision(player.x, nextY, 18)) {
+                player.y = nextY;
+            } else {
+                player.speed *= -0.35;
+                if (Math.abs(player.speed) > 2) playCrashSound();
+            }
+
+            // Camera smoothly follows player
+            camera.x += (player.x - canvas.width / 2 - camera.x) * 0.12;
+            camera.y += (player.y - canvas.height / 2 - camera.y) * 0.12;
+
+            // Update Cash Pickups
+            for (let i = cashPickups.length - 1; i >= 0; i--) {
+                const c = cashPickups[i];
+                c.pulse += 0.08;
+                const dist = Math.hypot(player.x - c.x, player.y - c.y);
+                if (dist < 34) {
+                    cash += c.value;
+                    playPickupSound();
+                    createParticles(c.x, c.y, '#00ff88', 12);
+                    cashPickups.splice(i, 1);
+                    spawnCash();
+
+                    // Escalate Wanted Level
+                    const newWanted = Math.min(3, 1 + Math.floor(cash / 2000));
+                    if (newWanted > wantedLevel) {
+                        wantedLevel = newWanted;
+                        spawnPolice();
+                    }
+                    player.health = Math.min(100, player.health + 5);
+                }
+            }
+
+            // Update Police Cars
+            for (const p of policeCars) {
+                p.sirenPhase += 0.2;
+                const dx = player.x - p.x;
+                const dy = player.y - p.y;
+                const targetAngle = Math.atan2(dy, dx);
+                let diff = targetAngle - p.angle;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                p.angle += diff * 0.045;
+                p.speed = Math.min(p.maxSpeed, p.speed + 0.1);
+
+                const px = p.x + Math.cos(p.angle) * p.speed;
+                const py = p.y + Math.sin(p.angle) * p.speed;
+                if (!checkBuildingCollision(px, py, 18)) {
+                    p.x = px;
+                    p.y = py;
+                } else {
+                    p.angle += 0.18;
+                }
+
+                // Collision with player
+                const dist = Math.hypot(player.x - p.x, player.y - p.y);
+                if (dist < 34) {
+                    player.health -= 0.7;
+                    if (Math.random() > 0.7) {
+                        createParticles((player.x + p.x) / 2, (player.y + p.y) / 2, '#ff007f', 4);
+                        playCrashSound();
+                    }
+                    // Push apart
+                    const pushAngle = Math.atan2(player.y - p.y, player.x - p.x);
+                    player.x += Math.cos(pushAngle) * 2;
+                    player.y += Math.sin(pushAngle) * 2;
+                }
+            }
+
+            // Update Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.03;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            updateHUD();
+            if (player.health <= 0) {
+                gameOver();
+            }
+        }
+
+        // --- RENDERING ---
+        function drawCar(x, y, angle, color, isPolice = false, sirenPhase = 0) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(-24, -12, 52, 28);
+
+            // Headlights beam (Dark mode glow)
+            if (isDarkMode) {
+                const grad = ctx.createLinearGradient(20, 0, 110, 0);
+                grad.addColorStop(0, isPolice ? 'rgba(0, 243, 255, 0.35)' : 'rgba(255, 255, 200, 0.35)');
+                grad.addColorStop(1, 'rgba(255, 255, 200, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(22, -11);
+                ctx.lineTo(110, -34);
+                ctx.lineTo(110, 34);
+                ctx.lineTo(22, 11);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Body
+            ctx.fillStyle = isPolice ? (isDarkMode ? '#1e293b' : '#0f172a') : color;
+            ctx.beginPath();
+            ctx.roundRect(-26, -14, 52, 28, 7);
+            ctx.fill();
+
+            // Windshield
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(4, -10, 10, 20);
+            ctx.fillRect(-16, -9, 7, 18);
+
+            // Roof stripe or Police Lights
+            if (isPolice) {
+                const redOn = Math.sin(sirenPhase) > 0;
+                ctx.fillStyle = redOn ? '#ff003c' : '#33000c';
+                ctx.fillRect(-4, -9, 5, 9);
+                ctx.fillStyle = !redOn ? '#00d9ff' : '#002a33';
+                ctx.fillRect(-4, 0, 5, 9);
+                if (isDarkMode) {
+                    ctx.shadowColor = redOn ? '#ff003c' : '#00d9ff';
+                    ctx.shadowBlur = 18;
+                    ctx.fillRect(-4, redOn ? -9 : 0, 5, 9);
+                    ctx.shadowBlur = 0;
+                }
+            } else {
+                // Neon underglow edge
+                ctx.strokeStyle = '#00f3ff';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(-26, -14, 52, 28);
+            }
+
+            ctx.restore();
+        }
+
+        function draw() {
+            // Road background
+            ctx.fillStyle = isDarkMode ? '#111322' : '#94a3b8';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+
+            // World Border
+            ctx.strokeStyle = '#ff007f';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+            // Road Markings
+            ctx.strokeStyle = isDarkMode ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.65)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([28, 28]);
+            for (let g = 0; g <= WORLD_SIZE; g += BLOCK_SIZE) {
+                ctx.beginPath();
+                ctx.moveTo(g, 0);
+                ctx.lineTo(g, WORLD_SIZE);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, g);
+                ctx.lineTo(WORLD_SIZE, g);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // Draw Cash Pickups
+            for (const c of cashPickups) {
+                const s = 14 + Math.sin(c.pulse) * 3;
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.fillStyle = '#00ff88';
+                if (isDarkMode) {
+                    ctx.shadowColor = '#00ff88';
+                    ctx.shadowBlur = 15;
+                }
+                ctx.beginPath();
+                ctx.arc(0, 0, s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#064e3b';
+                ctx.font = 'bold 14px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', 0, 1);
+                ctx.restore();
+            }
+
+            // Draw Buildings
+            for (const b of buildings) {
+                // Base
+                ctx.fillStyle = isDarkMode ? '#1b1d36' : '#e2e8f0';
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                // Inner Roof
+                ctx.fillStyle = isDarkMode ? '#131528' : '#cbd5e1';
+                ctx.fillRect(b.x + 14, b.y + 14, b.w - 28, b.h - 28);
+                // Neon Accent Border
+                ctx.strokeStyle = b.accent;
+                ctx.lineWidth = isDarkMode ? 3 : 2;
+                ctx.strokeRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+            }
+
+            // Draw Particles
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Draw Police Cars
+            for (const p of policeCars) {
+                drawCar(p.x, p.y, p.angle, '#1e293b', true, p.sirenPhase);
+            }
+
+            // Draw Player Car
+            drawCar(player.x, player.y, player.angle, player.color, false);
+
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize on load
+        window.onload = function () {
+            resizeCanvas();
+            resetGame();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
